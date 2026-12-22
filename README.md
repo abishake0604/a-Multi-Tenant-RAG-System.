@@ -1,107 +1,258 @@
 # Multi-Tenant RAG System
 
-An AI-powered, multi-tenant customer support platform that enables multiple companies to provide intelligent, company-specific customer support using Retrieval-Augmented Generation (RAG) and Large Language Models (LLMs).
+An AI-powered, multi-tenant customer support SaaS platform that enables businesses to deliver intelligent, context-aware customer support using Retrieval-Augmented Generation (RAG), Large Language Models (LLMs), and WhatsApp integration.
 
-## Features
+Each company operates with its own knowledge base, documents, customer interactions, and subscription while sharing a centralized application infrastructure.
 
-- Multi-tenant architecture
-- Company-specific knowledge bases
-- LLM-powered customer support
-- Semantic document retrieval
-- Automatic query rewriting and spelling correction
-- Document uploading and processing
-- Automatic document versioning
-- Failed document processing recovery
-- JWT-based authentication
-- Super Admin Dashboard
-- WhatsApp integration (under development)
+## Key Features
+
+- **Multi-Tenant Architecture:** Isolated company-specific knowledge bases and document retrieval.
+- **Intelligent Customer Support:** Context-aware responses grounded in company documents using RAG and LLMs.
+- **Semantic Search:** Vector-based retrieval using sentence embeddings and ChromaDB.
+- **Query Processing:** LLM-assisted query rewriting and spelling correction.
+- **Document Management:** Support for PDF, DOCX, TXT, CSV, and XLSX files.
+- **Automatic Document Versioning:** Updated knowledge bases with active-version retrieval.
+- **Failure Recovery:** Retry mechanisms for failed document processing and AI service errors.
+- **WhatsApp Integration:** Automated customer support through the WhatsApp Business Cloud API.
+- **Super Admin Dashboard:** Centralized company, document, subscription, and usage management.
+- **Company Admin Dashboard:** Company-specific knowledge base and customer support management.
+- **Usage Analytics:** Customer interaction statistics and service usage monitoring.
+- **Subscription Management:** Subscription renewal, payment tracking, and automatic service restrictions upon expiry.
+- **Secure Authentication:** JWT-based authentication, Argon2 password hashing, and role-based access control.
 
 ## Technology Stack
 
-| Component | Technology |
-|---|---|
-| Programming language | Python, TypeScript |
+| Layer | Technologies |
+| --- | --- |
+| Programming Languages | Python, TypeScript, JavaScript |
 | Frontend | React, Vite, Tailwind CSS |
-| Backend | FastAPI |
-| Database | MySQL |
-| Vector database | ChromaDB |
-| Embedding model | all-MiniLM-L6-v2 |
-| LLM | Google Gemini |
+| Backend | FastAPI, REST APIs, Uvicorn |
+| Relational Database | MySQL, SQLAlchemy |
+| Vector Database | ChromaDB |
+| Embedding Model | all-MiniLM-L6-v2, Sentence Transformers |
+| Large Language Model | Google Gemini |
+| AI Model Platform | Hugging Face |
+| Document Processing | PyMuPDF, python-docx, Pandas, OpenPyXL |
 | Authentication | JWT, Argon2 |
-| Database migrations | Alembic |
+| Database Migrations | Alembic |
+| Messaging Integration | WhatsApp Business Cloud API |
+| Version Control | Git, GitHub |
 
 ## System Architecture
 
-Customer Question → Query Processing → Embedding Generation → Company-Specific Document Retrieval → Prompt Generation → LLM → AI Response
+```mermaid
+flowchart TD
+    A[WhatsApp Customer] --> B[WhatsApp Cloud API]
+    B --> C[FastAPI Webhook]
+    C --> D[Tenant Identification]
+    D --> E[Subscription Validation]
+    E --> F[Query Processing]
+    F --> G[Embedding Generation]
+    G --> H[Company-Specific Vector Retrieval]
+    H --> I[Prompt Construction]
+    I --> J[LLM Response Generation]
+    J --> K[Customer Response]
+    K --> B
+    C --> L[(MySQL)]
+    H --> M[(ChromaDB)]
+    N[Super Admin Dashboard] --> O[FastAPI REST API]
+    P[Company Admin Dashboard] --> O
+    O --> L
+    O --> Q[Document Processing Pipeline]
+    Q --> M
+```
+
+## How It Works
+
+1. A company is registered and assigned a unique company ID.
+2. Company documents are uploaded, extracted, divided into chunks, converted into embeddings, and indexed in a company-specific vector collection.
+3. A customer sends a question through WhatsApp.
+4. The backend identifies the company associated with the receiving WhatsApp number and validates its subscription.
+5. The query is processed and converted into a vector embedding.
+6. Relevant chunks are retrieved from the company's active document versions.
+7. The retrieved context and customer question are passed to the LLM.
+8. The generated answer is delivered to the customer through WhatsApp.
+9. Customer interaction and usage information is recorded for analytics.
+
+When sufficient information is unavailable, the chatbot is designed to return a fallback response rather than generate unsupported company information.
+
+## Document Processing Pipeline
+
+```text
+Document Upload
+      |
+Text Extraction
+      |
+Text Chunking
+      |
+Embedding Generation
+      |
+Vector Storage
+      |
+Semantic Retrieval
+```
+
+Document updates automatically create new versions. The previous active version remains available until the replacement is successfully processed and indexed.
+
+## User Roles
+
+### Super Admin
+
+- Register and manage companies.
+- Manage company documents and knowledge bases.
+- Monitor document processing and failures.
+- Manage WhatsApp connections.
+- Monitor customer interactions and usage.
+- Manage subscriptions and payments.
+- Activate or restrict company services.
+- Access platform-wide analytics.
+
+### Company Admin
+
+- Manage company-specific documents.
+- Upload and update knowledge base information.
+- Test chatbot responses.
+- Monitor company-specific customer interactions.
+- View usage analytics.
+- View subscription status.
+
+### Customer
+
+- Interact with the AI chatbot through WhatsApp.
+- Receive company-specific responses.
+- Access product information, company policies, and frequently asked questions.
+
+## Subscription Management
+
+The platform follows a subscription-based SaaS business model.
+
+Each company has an independent subscription lifecycle, allowing businesses to use the platform through recurring subscription payments.
+
+- Subscription activation and renewal.
+- Payment tracking.
+- Subscription expiry monitoring.
+- Automatic chatbot access restrictions.
+- Service reactivation after renewal.
+- Independent subscription management for each company.
+
+Expired subscriptions restrict chatbot access without deleting company documents or embeddings.
 
 ## Project Structure
 
-- `app/auth/` — Authentication and authorization
-- `app/companies/` — Company management
-- `app/database/` — Database models and repositories
-- `app/documents/` — Document processing and versioning
-- `app/rag/` — Retrieval-Augmented Generation
-- `app/llm/` — LLM integration
-- `frontend/` — Super Admin Dashboard
-- `migrations/` — Database migrations
-- `requirements.txt` — Python dependencies
-- `.env.example` — Environment configuration template
+```text
+Multi-Tenant-RAG-System/
+├── app/
+│   ├── auth/
+│   ├── companies/
+│   ├── database/
+│   ├── documents/
+│   ├── llm/
+│   ├── rag/
+│   └── main.py
+├── frontend/
+├── migrations/
+├── models/
+├── storage/
+├── vector_db/
+├── logs/
+├── requirements.txt
+├── alembic.ini
+├── create_super_admin.py
+├── .env.example
+├── .gitignore
+└── README.md
+```
+
+Runtime directories such as models, storage, logs, and vector_db are excluded from Git and configured locally.
 
 ## Installation and Setup
 
 ### Prerequisites
 
 - Python 3.12
-- Node.js 22+
-- MySQL
+- Node.js 22 (compatible with the project's Vite version)
+- MySQL Server
 - Git
-- Gemini API key
+- Gemini API Key
+- Authorized Meta WhatsApp Business Account
 
-### Backend Setup
+### 1. Clone the Repository
 
-Create and activate a Python virtual environment:
+```bash
+git clone https://github.com/abishake0604/a-Multi-Tenant-RAG-System..git
+cd a-Multi-Tenant-RAG-System.
+```
+
+### 2. Install Backend Dependencies
+
+Create a Python virtual environment:
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
+```
+
+Install the required dependencies:
+
+```bash
 pip install -r requirements.txt
 ```
 
-Create the environment configuration:
+### 3. Configure Environment Variables
 
 ```bash
 cp .env.example .env
 ```
 
-Configure the Gemini API key, MySQL credentials and JWT secret in `.env`.
+Configure the Gemini API key, MySQL credentials, JWT signing secret, WhatsApp credentials, and other required application settings.
 
-Create the MySQL database and database user before running migrations.
+Generate a secure JWT secret:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Never commit actual API keys, access tokens, passwords, or signing secrets to GitHub.
+
+### 4. Initialize MySQL Database
+
+Create the MySQL database and a dedicated database user matching the environment configuration.
+
+Apply database migrations:
 
 ```bash
 alembic upgrade head
 ```
 
-Download the all-MiniLM-L6-v2 embedding model:
+### 5. Download the Embedding Model
 
 ```bash
 python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2').save('models/embedding-model')"
 ```
 
-Create a Super Admin account:
+### 6. Create Super Admin Account
 
 ```bash
 python create_super_admin.py
 ```
 
-Start the backend:
+### 7. Start the Backend
 
 ```bash
 uvicorn app.main:app --reload --reload-dir app
 ```
 
-API documentation: http://127.0.0.1:8000/docs
+Backend URL:
 
-### Frontend Setup
+http://127.0.0.1:8000
+
+Swagger API Documentation:
+
+http://127.0.0.1:8000/docs
+
+### 8. Start the Frontend
+
+Open a separate terminal:
 
 ```bash
 cd frontend
@@ -109,42 +260,110 @@ npm ci
 npm run dev
 ```
 
-Dashboard: http://localhost:5173
+Dashboard URL:
 
-## Security
+http://localhost:5173
 
-- Company-specific document isolation
-- JWT-based authentication
-- Argon2 password hashing
-- Protected administrative endpoints
-- Environment-based credential management
+### 9. Configure WhatsApp Integration
 
-Sensitive credentials, company documents, downloaded models and vector database files are excluded from version control.
+- Configure an authorized Meta Business Account.
+- Register the WhatsApp Business phone number.
+- Configure a public HTTPS webhook.
+- Configure webhook verification and signature validation.
+- Associate the WhatsApp phone number with the appropriate company.
+- Verify incoming and outgoing message functionality.
 
-## Development Status
+## Security and Data Privacy
 
-- [x] RAG pipeline
-- [x] LLM integration
-- [x] Multi-tenant document management
-- [x] Document versioning
-- [x] FastAPI backend
-- [x] MySQL integration
-- [x] Super Admin authentication
-- [x] Super Admin Dashboard
-- [x] Initial query rewriting
-- [ ] WhatsApp Cloud API integration
-- [ ] Customer usage analytics
-- [ ] Subscription and payment management
-- [ ] Company Admin Dashboard
-- [ ] Final security and integration testing
-- [ ] Production deployment
+- Multi-tenant data isolation.
+- Company-specific document retrieval.
+- JWT-based authentication.
+- Argon2 password hashing.
+- Role-based access control.
+- Protected administrative endpoints.
+- Environment-based credential management.
+- WhatsApp webhook signature validation.
+- Subscription-based access enforcement.
+- Document and file validation.
+- Secure handling of customer information.
+
+Sensitive credentials, company documents, downloaded AI models, and vector database files are excluded from version control.
+
+## Testing
+
+The project covers the following testing areas:
+
+- Document extraction and processing.
+- Text chunking and embedding generation.
+- Semantic document retrieval.
+- Document version management.
+- Document processing failure recovery.
+- Database operations.
+- Authentication and authorization.
+- API error handling.
+- LLM response generation.
+- Multi-tenant isolation.
+- WhatsApp integration.
+- Subscription validation.
+- Frontend functionality.
+
+Frontend checks:
+
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+## Production Deployment
+
+Production deployment requires:
+
+- Secure HTTPS communication.
+- Production-ready application server configuration.
+- Persistent MySQL and vector database storage.
+- Secure environment variable management.
+- Database and document backups.
+- Application monitoring and error logging.
+- API rate limiting.
+- Secure WhatsApp webhook endpoints.
+
+The local development commands are not intended for production deployment.
+
+## Business Applications
+
+The platform can be used across multiple industries:
+
+- E-commerce businesses.
+- Retail businesses.
+- Educational institutions.
+- Software companies.
+- Service-based businesses.
+- Product manufacturers.
+- Customer support organizations.
+- Small and medium-sized enterprises.
+
+## Advantages
+
+- Reduces repetitive customer support work.
+- Enables 24/7 automated customer assistance.
+- Provides company-specific AI responses.
+- Supports multiple businesses through a centralized platform.
+- Simplifies knowledge base updates.
+- Supports recurring subscription-based business operations.
+- Reduces dependence on manual customer support for routine queries.
+- Provides a scalable foundation for AI-powered business applications.
 
 ## Author
 
-Abishake
+**Abishake**
 
 B.Tech Artificial Intelligence and Data Science
 
-## Project Status
+AI and Software Engineering
 
-Currently under active development.
+GitHub: [abishake0604](https://github.com/abishake0604)
+
+---
+
+Built using Artificial Intelligence, Retrieval-Augmented Generation, Large Language Models, and modern full-stack development technologies.
