@@ -1,6 +1,6 @@
 # Multi-Tenant RAG System
 
-An AI-powered, multi-tenant customer support SaaS platform that enables businesses to deliver intelligent, context-aware customer support using Retrieval-Augmented Generation (RAG), Large Language Models (LLMs), and WhatsApp integration.
+An AI-powered, multi-tenant customer support SaaS platform that enables businesses to deliver intelligent, context-aware customer support using Retrieval-Augmented Generation (RAG) and Large Language Models (LLMs).
 
 Each company operates with its own knowledge base, documents, customer interactions, and subscription while sharing a centralized application infrastructure.
 
@@ -13,7 +13,6 @@ Each company operates with its own knowledge base, documents, customer interacti
 - **Document Management:** Support for PDF, DOCX, TXT, CSV, and XLSX files.
 - **Automatic Document Versioning:** Updated knowledge bases with active-version retrieval.
 - **Failure Recovery:** Retry mechanisms for failed document processing and AI service errors.
-- **WhatsApp Integration:** Automated customer support through the WhatsApp Business Cloud API.
 - **Super Admin Dashboard:** Centralized company, document, subscription, and usage management.
 - **Company Admin Dashboard:** Company-specific knowledge base and customer support management.
 - **Usage Analytics:** Customer interaction statistics and service usage monitoring.
@@ -35,15 +34,14 @@ Each company operates with its own knowledge base, documents, customer interacti
 | Document Processing | PyMuPDF, python-docx, Pandas, OpenPyXL |
 | Authentication | JWT, Argon2 |
 | Database Migrations | Alembic |
-| Messaging Integration | WhatsApp Business Cloud API |
 | Version Control | Git, GitHub |
 
 ## System Architecture
 
 ```mermaid
 flowchart TD
-    A[WhatsApp Customer] --> B[WhatsApp Cloud API]
-    B --> C[FastAPI Webhook]
+    A[Customer] --> B[Chatbot Interface]
+    B --> C[FastAPI Backend]
     C --> D[Tenant Identification]
     D --> E[Subscription Validation]
     E --> F[Query Processing]
@@ -66,12 +64,12 @@ flowchart TD
 
 1. A company is registered and assigned a unique company ID.
 2. Company documents are uploaded, extracted, divided into chunks, converted into embeddings, and indexed in a company-specific vector collection.
-3. A customer sends a question through WhatsApp.
-4. The backend identifies the company associated with the receiving WhatsApp number and validates its subscription.
+3. A customer submits a question through the chatbot interface.
+4. The backend identifies the associated company and validates its subscription.
 5. The query is processed and converted into a vector embedding.
 6. Relevant chunks are retrieved from the company's active document versions.
 7. The retrieved context and customer question are passed to the LLM.
-8. The generated answer is delivered to the customer through WhatsApp.
+8. The generated answer is delivered to the customer.
 9. Customer interaction and usage information is recorded for analytics.
 
 When sufficient information is unavailable, the chatbot is designed to return a fallback response rather than generate unsupported company information.
@@ -101,7 +99,6 @@ Document updates automatically create new versions. The previous active version 
 - Register and manage companies.
 - Manage company documents and knowledge bases.
 - Monitor document processing and failures.
-- Manage WhatsApp connections.
 - Monitor customer interactions and usage.
 - Manage subscriptions and payments.
 - Activate or restrict company services.
@@ -118,7 +115,7 @@ Document updates automatically create new versions. The previous active version 
 
 ### Customer
 
-- Interact with the AI chatbot through WhatsApp.
+- Interact with the AI chatbot.
 - Receive company-specific responses.
 - Access product information, company policies, and frequently asked questions.
 
@@ -174,7 +171,6 @@ Runtime directories such as models, storage, logs, and vector_db are excluded fr
 - MySQL Server
 - Git
 - Gemini API Key
-- Authorized Meta WhatsApp Business Account
 
 ### 1. Clone the Repository
 
@@ -204,7 +200,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Configure the Gemini API key, MySQL credentials, JWT signing secret, WhatsApp credentials, and other required application settings.
+Configure the Gemini API key, MySQL credentials, JWT signing secret, and other required application settings.
 
 Generate a secure JWT secret:
 
@@ -212,7 +208,7 @@ Generate a secure JWT secret:
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Never commit actual API keys, access tokens, passwords, or signing secrets to GitHub.
+Never commit actual API keys, passwords, or signing secrets to GitHub.
 
 ### 4. Initialize MySQL Database
 
@@ -264,15 +260,6 @@ Dashboard URL:
 
 http://localhost:5173
 
-### 9. Configure WhatsApp Integration
-
-- Configure an authorized Meta Business Account.
-- Register the WhatsApp Business phone number.
-- Configure a public HTTPS webhook.
-- Configure webhook verification and signature validation.
-- Associate the WhatsApp phone number with the appropriate company.
-- Verify incoming and outgoing message functionality.
-
 ## Security and Data Privacy
 
 - Multi-tenant data isolation.
@@ -282,7 +269,6 @@ http://localhost:5173
 - Role-based access control.
 - Protected administrative endpoints.
 - Environment-based credential management.
-- WhatsApp webhook signature validation.
 - Subscription-based access enforcement.
 - Document and file validation.
 - Secure handling of customer information.
@@ -303,7 +289,6 @@ The project covers the following testing areas:
 - API error handling.
 - LLM response generation.
 - Multi-tenant isolation.
-- WhatsApp integration.
 - Subscription validation.
 - Frontend functionality.
 
@@ -326,7 +311,6 @@ Production deployment requires:
 - Database and document backups.
 - Application monitoring and error logging.
 - API rate limiting.
-- Secure WhatsApp webhook endpoints.
 
 The local development commands are not intended for production deployment.
 
