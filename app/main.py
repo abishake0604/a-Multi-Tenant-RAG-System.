@@ -1,447 +1,178 @@
-from fastapi import FastAPI, HTTPException, Depends
-from sqlalchemy.orm import Session
-from app.auth.dependencies import require_super_admin
-from app.database.connection import get_db
-from fastapi.middleware.cors import CORSMiddleware
-from app.auth.routes import router as auth_router
-
-from app.database.company_repository import (
-    list_companies as db_list_companies,
-    get_company as db_get_company
-)
-
-from pydantic import BaseModel, Field
-from app.companies.manager import (
-    register_company,
-    get_company
-)
-
+"""FastAPI application and company, document and chat endpoints."""
 import shutil
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from fastapi import UploadFile, File
+from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
-from app.documents.manager import (
-    upload_and_process_document,
+from app import repository
+from app.auth import require_super_admin
+from app.auth import router as auth_router
+from app.companies import get_company, register_company
+from app.database import get_db
+from app.documents import (
     ALLOWED_EXTENSIONS,
-    list_documents,
     get_document,
-    update_document,
+    list_documents,
     retry_failed_document,
-    retry_failed_version
+    retry_failed_version,
+    update_document,
+    upload_and_process_document,
 )
+from app.rag import answer_question
 
-from app.rag.pipeline import answer_question
-
-
-app = FastAPI(
-    title="AI Customer Support API",
-    version="1.0.0"
-)
-
+app = FastAPI(title="AI Customer Support API", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"]
+    allow_headers=["Authorization", "Content-Type"],
 )
 
+# Every company endpoint requires a super admin.
+companies = APIRouter(prefix="/companies", dependencies=[Depends(require_super_admin)])
 
-app.include_router(auth_router)
+
+class CompanyCreate(BaseModel):
+    company_name: str = Field(min_length=1, max_length=100)
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+
+
+@contextmanager
+def http_errors():
+    """Report invalid input as 400 and missing records as 404."""
+    try:
+        yield
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@contextmanager
+def saved_upload(file):
+    """Save an upload to a temporary file and yield its path."""
+    filename = Path(file.filename or "").name
+    if not filename or filename in {".", ".."}:
+        raise ValueError("Invalid filename")
+    if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
+        raise ValueError("Unsupported file type")
+
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / filename
+        with open(path, "wb") as destination:
+            shutil.copyfileobj(file.file, destination)
+        yield str(path)
+
+
+def company_response(company):
+    return {
+        "company_id": company.company_id,
+        "company_name": company.company_name,
+        "status": company.status,
+        "created_at": company.created_at,
+    }
 
 
 @app.get("/")
 def root():
-
-    return {
-        "message": "AI Customer Support API is running"
-    }
+    return {"message": "AI Customer Support API is running"}
 
 
 @app.get("/health")
 def health_check():
-
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
 
 
-class CompanyCreate(BaseModel):
-
-    company_name: str = Field(
-        min_length=1,
-        max_length=100
-    )
-
-
-@app.post(
-    "/companies",
-    status_code=201,
-    dependencies=[Depends(require_super_admin)]
-)
+@companies.post("", status_code=201)
 def create_company(request: CompanyCreate):
-
-    try:
-
-        result = register_company(request.company_name)
-
-        return result
-
-    except ValueError as error:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
+    with http_errors():
+        return register_company(request.company_name)
 
 
-@app.get(
-    "/companies",
-    dependencies=[Depends(require_super_admin)]
-)
+@companies.get("")
 def get_companies(db: Session = Depends(get_db)):
-
-    companies = db_list_companies(db)
-
+    found = repository.list_companies(db)
     return {
-        "total_companies": len(companies),
-        "companies": [
-            {
-                "company_id": company.company_id,
-                "company_name": company.company_name,
-                "status": company.status,
-                "created_at": company.created_at
-            }
-            for company in companies
-        ]
+        "total_companies": len(found),
+        "companies": [company_response(company) for company in found],
     }
 
 
-@app.get(
-    "/companies/{company_id}",
-    dependencies=[Depends(require_super_admin)]
-)
-def get_company_details(
-    company_id: str,
-    db: Session = Depends(get_db)
-):
-
-    try:
-
-        company = db_get_company(db, company_id)
-
-        return {
-            "company_id": company.company_id,
-            "company_name": company.company_name,
-            "status": company.status,
-            "created_at": company.created_at
-        }
-
-    except ValueError as error:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
-
-    except FileNotFoundError as error:
-
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        )
+@companies.get("/{company_id}")
+def get_company_details(company_id: str, db: Session = Depends(get_db)):
+    with http_errors():
+        return company_response(repository.get_company(db, company_id))
 
 
-@app.post(
-    "/companies/{company_id}/documents",
-    status_code=201,
-    dependencies=[Depends(require_super_admin)]
-)
-def upload_company_document(
-    company_id: str,
-    file: UploadFile = File(...)
-):
-
-    try:
+@companies.post("/{company_id}/documents", status_code=201)
+def upload_company_document(company_id: str, file: UploadFile = File(...)):
+    with http_errors():
         get_company(company_id)
-
-        filename = Path(file.filename or "").name
-
-        if not filename or filename in {".", ".."}:
-            raise ValueError("Invalid filename")
-
-        extension = Path(filename).suffix.lower()
-
-        if extension not in ALLOWED_EXTENSIONS:
-            raise ValueError("Unsupported file type")
-
-        with TemporaryDirectory() as temporary_folder:
-
-            temporary_path = Path(temporary_folder) / filename
-
-            with open(temporary_path, "wb") as destination:
-                shutil.copyfileobj(file.file, destination)
-
-            result = upload_and_process_document(
-                company_id,
-                str(temporary_path)
-            )
-
-        return result
-
-    except ValueError as error:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
-
-    except FileNotFoundError as error:
-
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        )
-
-    finally:
-        file.file.close()
+        with saved_upload(file) as path:
+            return upload_and_process_document(company_id, path)
 
 
-@app.get(
-    "/companies/{company_id}/documents",
-    dependencies=[Depends(require_super_admin)]
-)
+@companies.get("/{company_id}/documents")
 def get_company_documents(company_id: str):
-
-    try:
+    with http_errors():
         documents = list_documents(company_id)
-
         return {
             "company_id": company_id,
             "total_documents": len(documents),
-            "documents": documents
+            "documents": documents,
         }
 
-    except ValueError as error:
 
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
-
-    except FileNotFoundError as error:
-
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        )
-
-
-@app.get(
-    "/companies/{company_id}/documents/{document_id}",
-    dependencies=[Depends(require_super_admin)]
-)
-def get_document_details(
-    company_id: str,
-    document_id: str
-):
-
-    try:
+@companies.get("/{company_id}/documents/{document_id}")
+def get_document_details(company_id: str, document_id: str):
+    with http_errors():
         return get_document(company_id, document_id)
 
-    except ValueError as error:
 
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
-
-    except FileNotFoundError as error:
-
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        )
-
-
-@app.put(
-    "/companies/{company_id}/documents/{document_id}",
-    dependencies=[Depends(require_super_admin)]
-)
+@companies.put("/{company_id}/documents/{document_id}")
 def update_company_document(
-    company_id: str,
-    document_id: str,
-    file: UploadFile = File(...)
+    company_id: str, document_id: str, file: UploadFile = File(...)
 ):
-
-    try:
+    with http_errors():
         get_document(company_id, document_id)
-
-        filename = Path(file.filename or "").name
-
-        if not filename or filename in {".", ".."}:
-            raise ValueError("Invalid filename")
-
-        extension = Path(filename).suffix.lower()
-
-        if extension not in ALLOWED_EXTENSIONS:
-            raise ValueError("Unsupported file type")
-
-        with TemporaryDirectory() as temporary_folder:
-
-            temporary_path = Path(temporary_folder) / filename
-
-            with open(temporary_path, "wb") as destination:
-                shutil.copyfileobj(file.file, destination)
-
-            result = update_document(
-                company_id,
-                document_id,
-                str(temporary_path)
-            )
-
-        return result
-
-    except ValueError as error:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
-
-    except FileNotFoundError as error:
-
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        )
-
-    finally:
-        file.file.close()
+        with saved_upload(file) as path:
+            return update_document(company_id, document_id, path)
 
 
-@app.post(
-    "/companies/{company_id}/documents/{document_id}/retry",
-    dependencies=[Depends(require_super_admin)]
-)
-def retry_company_document(
-    company_id: str,
-    document_id: str
-):
-
-    try:
+@companies.post("/{company_id}/documents/{document_id}/retry")
+def retry_company_document(company_id: str, document_id: str):
+    with http_errors():
         get_document(company_id, document_id)
-
-        result = retry_failed_document(
-            company_id,
-            document_id
-        )
-
-        return result
-
-    except ValueError as error:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
-
-    except FileNotFoundError as error:
-
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        )
+        return retry_failed_document(company_id, document_id)
 
 
-@app.post(
-    "/companies/{company_id}/documents/{document_id}/versions/{version}/retry",
-    dependencies=[Depends(require_super_admin)]
-)
-def retry_company_document_version(
-    company_id: str,
-    document_id: str,
-    version: int
-):
-
-    try:
+@companies.post("/{company_id}/documents/{document_id}/versions/{version}/retry")
+def retry_company_document_version(company_id: str, document_id: str, version: int):
+    with http_errors():
         get_document(company_id, document_id)
-
-        result = retry_failed_version(
-            company_id,
-            document_id,
-            version
-        )
-
-        return result
-
-    except ValueError as error:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
-
-    except FileNotFoundError as error:
-
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        )
+        return retry_failed_version(company_id, document_id, version)
 
 
-class ChatRequest(BaseModel):
-
-    question: str = Field(
-        min_length=1,
-        max_length=2000
-    )
-
-
-@app.post(
-    "/companies/{company_id}/chat",
-    dependencies=[Depends(require_super_admin)]
-)
-def chat_with_company(
-    company_id: str,
-    request: ChatRequest
-):
-
-    try:
+@companies.post("/{company_id}/chat")
+def chat_with_company(company_id: str, request: ChatRequest):
+    with http_errors():
         get_company(company_id)
+        result = answer_question(company_id, request.question)
 
-        result = answer_question(
-            company_id,
-            request.question
-        )
+    if result.get("status") in {"service_unavailable", "service_configuration_error"}:
+        raise HTTPException(status_code=503, detail=result["answer"])
+    return result
 
-        if result.get("status") in {
-            "service_unavailable",
-            "service_configuration_error"
-        }:
-            raise HTTPException(
-                status_code=503,
-                detail=result["answer"]
-            )
 
-        return result
-
-    except ValueError as error:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(error)
-        )
-
-    except FileNotFoundError as error:
-
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        )
+app.include_router(auth_router)
+app.include_router(companies)

@@ -2,8 +2,8 @@ from logging.config import fileConfig
 
 from alembic import context
 
-from app.database.connection import engine
-from app.database.models import Base
+from app.database import engine
+from app.models import Base
 
 
 config = context.config

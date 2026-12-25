@@ -139,22 +139,32 @@ Expired subscriptions restrict chatbot access without deleting company documents
 ```text
 Multi-Tenant-RAG-System/
 ├── app/
-│   ├── auth/
-│   ├── companies/
-│   ├── database/
-│   ├── documents/
-│   ├── llm/
-│   ├── rag/
-│   └── main.py
+│   ├── main.py          # FastAPI app and endpoints
+│   ├── auth.py          # JWT, route guards and login
+│   ├── security.py      # Password hashing
+│   ├── companies.py     # Company registration
+│   ├── documents.py     # Upload, versioning and retry pipeline
+│   ├── extraction.py    # File loading and text chunking
+│   ├── rag.py           # Embeddings, vector search, prompts and answers
+│   ├── llm.py           # Gemini client
+│   ├── repository.py    # Database queries
+│   ├── models.py        # SQLAlchemy models
+│   ├── database.py      # Database connection
+│   ├── storage.py       # Files and metadata on disk
+│   └── config.py        # Paths and environment
 ├── frontend/
 ├── migrations/
+├── scripts/             # One-off scripts
+├── tests/
 ├── models/
 ├── storage/
 ├── vector_db/
 ├── logs/
+├── manage.py            # Admin and debugging commands
+├── pyproject.toml
+├── uv.lock
 ├── requirements.txt
 ├── alembic.ini
-├── create_super_admin.py
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -167,6 +177,7 @@ Runtime directories such as models, storage, logs, and vector_db are excluded fr
 ### Prerequisites
 
 - Python 3.12
+- [uv](https://docs.astral.sh/uv/)
 - Node.js 22 (compatible with the project's Vite version)
 - MySQL Server
 - Git
@@ -181,18 +192,11 @@ cd a-Multi-Tenant-RAG-System.
 
 ### 2. Install Backend Dependencies
 
-Create a Python virtual environment:
-
 ```bash
-python3 -m venv venv
-source venv/bin/activate
+uv sync
 ```
 
-Install the required dependencies:
-
-```bash
-pip install -r requirements.txt
-```
+This creates `.venv` and installs the locked dependencies.
 
 ### 3. Configure Environment Variables
 
@@ -205,7 +209,7 @@ Configure the Gemini API key, MySQL credentials, JWT signing secret, and other r
 Generate a secure JWT secret:
 
 ```bash
-python -c "import secrets; print(secrets.token_hex(32))"
+uv run python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 Never commit actual API keys, passwords, or signing secrets to GitHub.
@@ -217,25 +221,27 @@ Create the MySQL database and a dedicated database user matching the environment
 Apply database migrations:
 
 ```bash
-alembic upgrade head
+uv run alembic upgrade head
 ```
 
 ### 5. Download the Embedding Model
 
 ```bash
-python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2').save('models/embedding-model')"
+uv run python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2').save('models/embedding-model')"
 ```
 
 ### 6. Create Super Admin Account
 
 ```bash
-python create_super_admin.py
+uv run python manage.py create-admin
 ```
+
+`uv run python manage.py --help` lists the other commands: checking the connections, uploading, updating and retrying documents, and asking questions from the terminal.
 
 ### 7. Start the Backend
 
 ```bash
-uvicorn app.main:app --reload --reload-dir app
+uv run uvicorn app.main:app --reload --reload-dir app
 ```
 
 Backend URL:
@@ -291,6 +297,12 @@ The project covers the following testing areas:
 - Multi-tenant isolation.
 - Subscription validation.
 - Frontend functionality.
+
+Backend tests (no MySQL, Gemini key or embedding model needed):
+
+```bash
+uv run pytest
+```
 
 Frontend checks:
 
