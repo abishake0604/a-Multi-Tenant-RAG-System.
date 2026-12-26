@@ -1,7 +1,7 @@
 """SQLAlchemy models."""
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint
+from sqlalchemy import BigInteger, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -82,3 +82,28 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class ChannelAccount(Base):
+    """A WhatsApp number or Instagram account that answers for one company."""
+
+    __tablename__ = "channel_accounts"
+
+    channel: Mapped[str] = mapped_column(String(20), primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    company_id: Mapped[str] = mapped_column(
+        String(40), ForeignKey("companies.company_id"), index=True
+    )
+    display_name: Mapped[str] = mapped_column(String(100))
+    access_token: Mapped[str] = mapped_column(Text)  # encrypted
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class ReceivedMessage(Base):
+    """Messages already accepted from Meta, so repeats are not answered twice."""
+
+    __tablename__ = "received_messages"
+
+    message_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    received_at: Mapped[datetime] = mapped_column(default=utc_now)

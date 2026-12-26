@@ -93,6 +93,24 @@ def ask(args):
     show(answer_question(args.company_id, args.question))
 
 
+def connect_whatsapp(args):
+    """Connect a WhatsApp number to a company."""
+    from app.channels import connect_whatsapp
+
+    token = getpass("WhatsApp access token: ").strip()
+    show(connect_whatsapp(
+        args.company_id, args.phone_number_id, args.business_account_id, token
+    ))
+
+
+def connect_instagram(args):
+    """Connect an Instagram professional account to a company."""
+    from app.channels import connect_instagram
+
+    token = getpass("Instagram access token: ").strip()
+    show(connect_instagram(args.company_id, token))
+
+
 COMMANDS = {
     "create-admin": (create_admin, []),
     "check": (check, []),
@@ -102,6 +120,10 @@ COMMANDS = {
     "retry": (retry, ["company_id", "document_id"]),
     "search": (search, ["company_id", "question"]),
     "ask": (ask, ["company_id", "question"]),
+    "connect-whatsapp": (
+        connect_whatsapp, ["company_id", "phone_number_id", "business_account_id"]
+    ),
+    "connect-instagram": (connect_instagram, ["company_id"]),
 }
 
 

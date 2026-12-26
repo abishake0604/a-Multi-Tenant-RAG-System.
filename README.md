@@ -8,6 +8,7 @@ Each company operates with its own knowledge base, documents, customer interacti
 
 - **Multi-Tenant Architecture:** Isolated company-specific knowledge bases and document retrieval.
 - **Intelligent Customer Support:** Context-aware responses grounded in company documents using RAG and LLMs.
+- **WhatsApp and Instagram:** Customers chat with each company's bot from its own number or account.
 - **Semantic Search:** Vector-based retrieval using sentence embeddings and ChromaDB.
 - **Query Processing:** LLM-assisted query rewriting and spelling correction.
 - **Document Management:** Support for PDF, DOCX, TXT, CSV, and XLSX files.
@@ -143,6 +144,7 @@ Multi-Tenant-RAG-System/
 │   ├── auth.py          # JWT, route guards and login
 │   ├── security.py      # Password hashing
 │   ├── companies.py     # Company registration
+│   ├── channels.py      # WhatsApp and Instagram webhook and replies
 │   ├── documents.py     # Upload, versioning and retry pipeline
 │   ├── extraction.py    # File loading and text chunking
 │   ├── rag.py           # Embeddings, vector search, prompts and answers
@@ -152,6 +154,7 @@ Multi-Tenant-RAG-System/
 │   ├── database.py      # Database connection
 │   ├── storage.py       # Files and metadata on disk
 │   └── config.py        # Paths and environment
+├── docs/
 ├── frontend/
 ├── migrations/
 ├── scripts/             # One-off scripts
@@ -265,6 +268,10 @@ npm run dev
 Dashboard URL:
 
 http://localhost:5173
+
+### 9. Connect WhatsApp and Instagram (optional)
+
+Follow [docs/whatsapp-instagram.md](docs/whatsapp-instagram.md) to test the bot in a real chat.
 
 ## Security and Data Privacy
 

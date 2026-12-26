@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app import repository
 from app.auth import require_super_admin
 from app.auth import router as auth_router
+from app.channels import router as channels_router
 from app.companies import get_company, register_company
 from app.database import get_db
 from app.documents import (
@@ -176,3 +177,4 @@ def chat_with_company(company_id: str, request: ChatRequest):
 
 app.include_router(auth_router)
 app.include_router(companies)
+app.include_router(channels_router)

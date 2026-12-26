@@ -2,12 +2,22 @@
 
 These functions flush but never commit: the caller owns the transaction.
 """
+import hashlib
 import uuid
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Company, Document, DocumentVersion, User, utc_now
+from app.models import (
+    ChannelAccount,
+    Company,
+    Document,
+    DocumentVersion,
+    ReceivedMessage,
+    User,
+    utc_now,
+)
 from app.security import hash_password
 from app.storage import validate_company_id, validate_document_id
 
@@ -246,3 +256,43 @@ def create_user(
     db.add(user)
     db.flush()
     return user
+
+
+# WhatsApp and Instagram
+
+def get_channel_account(db: Session, channel: str, account_id: str):
+    return db.get(ChannelAccount, (channel, account_id))
+
+
+def save_channel_account(
+    db: Session,
+    channel: str,
+    account_id: str,
+    company_id: str,
+    display_name: str,
+    access_token: str,
+):
+    """Link an account to a company, replacing any earlier link and token."""
+    get_company(db, company_id)
+
+    account = db.merge(ChannelAccount(
+        channel=channel,
+        account_id=account_id,
+        company_id=company_id,
+        display_name=display_name,
+        access_token=access_token,
+    ))
+    db.flush()
+    return account
+
+
+def claim_message(db: Session, channel: str, message_id: str):
+    """Return True the first time a message is seen, False for repeats."""
+    # Hashed because IDs are case-sensitive and MySQL comparisons are not.
+    message_hash = hashlib.sha256(f"{channel}:{message_id}".encode()).hexdigest()
+    try:
+        with db.begin_nested():
+            db.add(ReceivedMessage(message_hash=message_hash))
+    except IntegrityError:
+        return False
+    return True
